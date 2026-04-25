@@ -162,6 +162,7 @@ export default function App() {
 
         {state.stage === 3 && (
           <StageThree
+            roomAnalysis={state.roomAnalysis}
             furnitureAnalysis={state.furnitureAnalysis}
             placement={state.placement}
             onReset={handleReset}

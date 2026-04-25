@@ -1,7 +1,8 @@
 import React from 'react';
+import RoomViewer from './RoomViewer';
 import './StageThree.css';
 
-export default function StageThree({ furnitureAnalysis, placement, onReset }) {
+export default function StageThree({ roomAnalysis, furnitureAnalysis, placement, onReset }) {
   return (
     <div className="stage-container fade-in">
       <div className="stage-content-wide">
@@ -103,20 +104,13 @@ export default function StageThree({ furnitureAnalysis, placement, onReset }) {
             )}
           </div>
 
-          {/* Center - 3D Viewer Placeholder */}
+          {/* Center - 3D Viewer */}
           <div className="viewer-container scale-in">
-            <div className="viewer-placeholder">
-              <div className="viewer-icon">
-                <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
-                  <rect x="10" y="20" width="60" height="40" rx="4" stroke="var(--primary)" strokeWidth="2" fill="var(--secondary)"/>
-                  <path d="M20 30L40 45L60 30" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M40 45V55" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round"/>
-                  <circle cx="40" cy="40" r="8" fill="var(--accent)" opacity="0.5"/>
-                </svg>
-              </div>
-              <h3>3D Viewer</h3>
-              <p>Interactive 3D room visualization will appear here</p>
-            </div>
+            <RoomViewer
+              roomData={roomAnalysis}
+              furnitureData={furnitureAnalysis}
+              placement={placement}
+            />
           </div>
         </div>
 

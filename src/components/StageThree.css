@@ -175,9 +175,6 @@
   border-radius: 20px;
   box-shadow: var(--shadow-md);
   border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 600px;
   position: relative;
   overflow: hidden;
