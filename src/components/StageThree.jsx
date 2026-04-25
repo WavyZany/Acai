@@ -5,6 +5,7 @@ import VoiceCommandButton from './VoiceCommandButton';
 import { useUndoRedo } from '../hooks/useUndoRedo';
 import { analyzeFurniture, generatePlacement, parseVoiceCommand } from '../hooks/useGemini';
 import { fileToBase64 } from '../utils/imageUtils';
+import { speakText, generateConfirmationMessage } from '../utils/elevenLabsUtils';
 import './StageThree.css';
 
 export default function StageThree({ roomAnalysis, furnitureAnalysis, placement, onReset }) {
@@ -191,6 +192,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           
           console.log('💾 Updating furniture list');
           handleFurnitureUpdate(updatedList);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           console.log('✅ Scale command completed');
           break;
         }
@@ -218,6 +224,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           );
           
           handleFurnitureUpdate(updatedList);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           break;
         }
 
@@ -250,6 +261,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           );
           
           handleFurnitureUpdate(updatedList);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           break;
         }
 
@@ -274,6 +290,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           );
           
           handleFurnitureUpdate(updatedList);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           break;
         }
 
@@ -293,6 +314,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
 
           const updatedList = furnitureList.filter(f => f.id !== furniture.id);
           handleFurnitureUpdate(updatedList);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           break;
         }
 
@@ -311,6 +337,11 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           }
 
           setSelectedFurnitureId(furniture.id);
+          
+          // Speak confirmation
+          const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
+          await speakText(confirmationMsg);
+          
           break;
         }
 
