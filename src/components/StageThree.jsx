@@ -1,11 +1,126 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import RoomViewer from './RoomViewer';
+import FurnitureSidebar from './FurnitureSidebar';
+import { useUndoRedo } from '../hooks/useUndoRedo';
+import { analyzeFurniture, generatePlacement } from '../hooks/useGemini';
+import { fileToBase64 } from '../utils/imageUtils';
 import './StageThree.css';
 
 export default function StageThree({ roomAnalysis, furnitureAnalysis, placement, onReset }) {
+  const [furnitureList, setFurnitureList] = useState(
+    furnitureAnalysis && placement ? [{
+      id: Date.now(),
+      analysis: furnitureAnalysis,
+      placement: placement
+    }] : []
+  );
+  
+  const [isAddingFurniture, setIsAddingFurniture] = useState(false);
+
+  // Initialize undo/redo with current furniture list
+  const {
+    currentState: furnitureState,
+    pushState,
+    undo,
+    redo,
+    canUndo,
+    canRedo
+  } = useUndoRedo(furnitureList);
+
+  // Sync furniture list with undo/redo state
+  React.useEffect(() => {
+    setFurnitureList(furnitureState);
+  }, [furnitureState]);
+
+  const handleAddFurniture = useCallback(async (fileOrPreset) => {
+    setIsAddingFurniture(true);
+    
+    try {
+      let newFurnitureAnalysis;
+      let newPlacement;
+
+      if (typeof fileOrPreset === 'string') {
+        // Preset furniture (chair, table, etc.)
+        newFurnitureAnalysis = {
+          selectedModel: fileOrPreset,
+          style: roomAnalysis.style,
+          material: fileOrPreset === 'chair' ? 'Fabric' : 'Wood',
+          primaryColor: roomAnalysis.palette[0],
+          secondaryColor: roomAnalysis.palette[1],
+          width: fileOrPreset === 'chair' ? 0.55 : 1.2,
+          height: fileOrPreset === 'chair' ? 0.9 : 0.75,
+          depth: fileOrPreset === 'chair' ? 0.55 : 0.7,
+          roughness: 0.75,
+          metalness: 0.0
+        };
+
+        // Generate random placement
+        newPlacement = {
+          x: (Math.random() - 0.5) * 4,
+          z: (Math.random() - 0.5) * 4,
+          rotationY: Math.random() * Math.PI * 2,
+          harmony: 85,
+          narrative: `${fileOrPreset.charAt(0).toUpperCase() + fileOrPreset.slice(1)} added to the room.`
+        };
+      } else {
+        // File upload - analyze with Gemini
+        const base64 = await fileToBase64(fileOrPreset);
+        newFurnitureAnalysis = await analyzeFurniture(base64);
+        newPlacement = await generatePlacement(roomAnalysis, newFurnitureAnalysis);
+      }
+
+      const newFurniture = {
+        id: Date.now(),
+        analysis: newFurnitureAnalysis,
+        placement: newPlacement
+      };
+
+      const updatedList = [...furnitureList, newFurniture];
+      setFurnitureList(updatedList);
+      pushState(updatedList);
+      
+    } catch (error) {
+      console.error('Error adding furniture:', error);
+    } finally {
+      setIsAddingFurniture(false);
+    }
+  }, [furnitureList, roomAnalysis, pushState]);
+
+  const handleUndo = useCallback(() => {
+    undo();
+  }, [undo]);
+
+  const handleRedo = useCallback(() => {
+    redo();
+  }, [redo]);
+
+  // Handle keyboard shortcuts
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleUndo, handleRedo]);
+
   return (
     <div className="stage-container fade-in">
-      <div className="stage-content-wide">
+      <FurnitureSidebar
+        onAddFurniture={handleAddFurniture}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+      />
+
+      <div className="stage-content-wide with-sidebar">
         <div className="stage-header">
           <h1 className="stage-title">Your 3D Studio</h1>
           <p className="stage-description">
@@ -16,89 +131,79 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
         <div className="studio-layout">
           {/* Left Panel - Analysis Info */}
           <div className="info-panel slide-in">
-            {furnitureAnalysis && (
+            {roomAnalysis && (
               <div className="info-card">
                 <div className="card-header">
                   <div className="success-badge">
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                       <path d="M16.667 5L7.5 14.167L3.333 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
-                    Furniture Analyzed
+                    Room Analyzed
                   </div>
                 </div>
                 
                 <div className="info-section">
-                  <h3 className="section-title">Details</h3>
+                  <h3 className="section-title">Room Details</h3>
                   <div className="info-grid">
                     <div className="info-item">
-                      <span className="info-label">Model</span>
-                      <span className="info-value">{furnitureAnalysis.selectedModel}</span>
-                    </div>
-                    <div className="info-item">
                       <span className="info-label">Style</span>
-                      <span className="info-value">{furnitureAnalysis.style}</span>
+                      <span className="info-value">{roomAnalysis.style}</span>
                     </div>
                     <div className="info-item">
-                      <span className="info-label">Material</span>
-                      <span className="info-value">{furnitureAnalysis.material}</span>
+                      <span className="info-label">Shape</span>
+                      <span className="info-value">{roomAnalysis.roomShape || 'Rectangular'}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Lighting</span>
+                      <span className="info-value">{roomAnalysis.lighting}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Floor</span>
+                      <span className="info-value">{roomAnalysis.floorType}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="info-section">
-                  <h3 className="section-title">Dimensions</h3>
-                  <div className="dimensions-grid">
-                    <div className="dimension-item">
-                      <span className="dimension-label">Width</span>
-                      <span className="dimension-value">{furnitureAnalysis.width}m</span>
-                    </div>
-                    <div className="dimension-item">
-                      <span className="dimension-label">Height</span>
-                      <span className="dimension-value">{furnitureAnalysis.height}m</span>
-                    </div>
-                    <div className="dimension-item">
-                      <span className="dimension-label">Depth</span>
-                      <span className="dimension-value">{furnitureAnalysis.depth}m</span>
+                {roomAnalysis.palette && roomAnalysis.palette.length > 0 && (
+                  <div className="info-section">
+                    <h3 className="section-title">Color Palette</h3>
+                    <div className="palette-colors">
+                      {roomAnalysis.palette.map((color, i) => (
+                        <div
+                          key={i}
+                          className="color-swatch"
+                          style={{ background: color }}
+                          title={color}
+                        />
+                      ))}
                     </div>
                   </div>
-                </div>
-
-                <div className="info-section">
-                  <h3 className="section-title">Colors</h3>
-                  <div className="color-display">
-                    <div className="color-item">
-                      <div className="color-box" style={{ background: furnitureAnalysis.primaryColor }}></div>
-                      <span className="color-label">Primary</span>
-                    </div>
-                    <div className="color-item">
-                      <div className="color-box" style={{ background: furnitureAnalysis.secondaryColor }}></div>
-                      <span className="color-label">Secondary</span>
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             )}
 
-            {placement && (
+            {furnitureList.length > 0 && (
               <div className="info-card">
                 <div className="card-header">
-                  <div className="harmony-badge">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <path d="M10 2L12.5 7.5L18 8.5L14 13L15 18.5L10 15.5L5 18.5L6 13L2 8.5L7.5 7.5L10 2Z" fill="currentColor"/>
-                    </svg>
-                    Harmony Score: {placement.harmony}/100
-                  </div>
+                  <h3 className="section-title">Furniture ({furnitureList.length})</h3>
                 </div>
                 
-                <div className="info-section">
-                  <h3 className="section-title">Placement</h3>
-                  <div className="placement-info">
-                    <p className="placement-narrative">{placement.narrative}</p>
-                    <div className="placement-coords">
-                      <span>Position: x={placement.x?.toFixed(2)}, z={placement.z?.toFixed(2)}</span>
-                      <span>Rotation: {(placement.rotationY * 180 / Math.PI)?.toFixed(0)}°</span>
+                <div className="furniture-list">
+                  {furnitureList.map((furniture, index) => (
+                    <div key={furniture.id} className="furniture-list-item">
+                      <div className="furniture-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                          <rect x="4" y="6" width="12" height="8" rx="1" stroke="currentColor" strokeWidth="1.5"/>
+                        </svg>
+                      </div>
+                      <div className="furniture-info">
+                        <span className="furniture-name">{furniture.analysis.selectedModel}</span>
+                        <span className="furniture-details">
+                          {furniture.analysis.width}m × {furniture.analysis.height}m
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -106,10 +211,13 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
 
           {/* Center - 3D Viewer */}
           <div className="viewer-container scale-in">
-            <RoomViewer
+            <RoomViewer 
               roomData={roomAnalysis}
-              furnitureData={furnitureAnalysis}
-              placement={placement}
+              furnitureList={furnitureList}
+              onFurnitureUpdate={(updatedList) => {
+                setFurnitureList(updatedList);
+                pushState(updatedList);
+              }}
             />
           </div>
         </div>

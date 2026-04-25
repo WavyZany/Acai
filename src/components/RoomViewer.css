@@ -83,6 +83,25 @@
   color: var(--accent);
 }
 
+.transform-controls-overlay {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  z-index: 10;
+  animation: slideInFromRight 0.3s ease-out;
+}
+
+@keyframes slideInFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @media (max-width: 768px) {
   .room-viewer-wrapper {
     min-height: 400px;
@@ -91,6 +110,13 @@
   .viewer-controls-hint {
     font-size: 0.75rem;
     padding: 0.625rem 1.25rem;
+  }
+  
+  .transform-controls-overlay {
+    top: 1rem;
+    right: 1rem;
+    left: 1rem;
+    max-width: none;
   }
 }
 
