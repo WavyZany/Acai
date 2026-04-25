@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
 import { buildRoom } from "../builders/roomBuilder";
 import { buildLighting } from "../builders/lightingBuilder";
@@ -20,8 +20,18 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
   const outlineRef = useRef(null);
   const cameraRef = useRef(null);
   const rendererRef = useRef(null);
+  const updateTimeoutRef = useRef(null);
+  const previousFurnitureIdsRef = useRef(new Set());
+  const furnitureListRef = useRef(furnitureList);
 
-  const updateFurnitureState = (furniture) => {
+  // Keep furniture list ref updated
+  useEffect(() => {
+    furnitureListRef.current = furnitureList;
+  }, [furnitureList]);
+
+  console.log('🎨 RoomViewer render - furniture count:', furnitureList.length);
+
+  const updateFurnitureState = useCallback((furniture) => {
     if (!furniture) {
       setFurnitureState(null);
       return;
@@ -36,10 +46,26 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
       rotation: furniture.rotation.y,
       scale: furniture.scale.x
     });
-  };
+  }, []);
+
+  const updateOutline = useCallback((furniture) => {
+    if (!furniture || !outlineRef.current) return;
+    
+    const box = new THREE.Box3().setFromObject(furniture);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    
+    outlineRef.current.scale.set(size.x * 1.1, size.y * 1.1, size.z * 1.1);
+    outlineRef.current.position.copy(center);
+    outlineRef.current.rotation.y = furniture.rotation.y;
+    outlineRef.current.visible = true;
+  }, []);
 
   // Initialize scene once
   useEffect(() => {
+    console.log('🎬 Initializing 3D scene');
     const el = mountRef.current;
     if (!el) return;
 
@@ -161,6 +187,7 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
       const result = checkFurnitureIntersection(mousePos);
       
       if (result) {
+        console.log('🖱️ Selected furniture:', result.group.userData.furnitureId);
         isDraggingObject = true;
         selectedGroup = result.group;
         setIsDraggingFurniture(true);
@@ -184,6 +211,31 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
     };
 
     const onMouseUp = () => {
+      // Save ALL transforms after dragging (not just position!)
+      if (isDraggingObject && selectedGroup && onFurnitureUpdate) {
+        console.log('💾 Saving ALL transforms for:', selectedGroup.userData.furnitureId);
+        console.log('  Current furniture list length:', furnitureListRef.current.length);
+        const updatedList = furnitureListRef.current.map(f => {
+          if (f.id === selectedGroup.userData.furnitureId) {
+            console.log('  ✅ Found and updating furniture:', f.id);
+            return {
+              ...f,
+              placement: {
+                ...f.placement,
+                x: selectedGroup.position.x,
+                y: selectedGroup.position.y,
+                z: selectedGroup.position.z,
+                rotationY: selectedGroup.rotation.y,
+                scale: selectedGroup.scale.x
+              }
+            };
+          }
+          return f;
+        });
+        console.log('  Updated list length:', updatedList.length);
+        onFurnitureUpdate(updatedList);
+      }
+      
       isDraggingObject = false;
       isOrbitDragging = false;
       setIsDraggingFurniture(false);
@@ -244,6 +296,7 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
 
     // Cleanup
     return () => {
+      console.log('🧹 Cleaning up scene');
       cancelAnimationFrame(raf);
       renderer.domElement.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mouseup", onMouseUp);
@@ -261,8 +314,53 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
     const scene = sceneRef.current;
     if (!scene) return;
 
+    // Check if only transforms changed (no add/remove)
+    const currentIds = new Set(furnitureList.map(f => f.id));
+    const previousIds = previousFurnitureIdsRef.current;
+    
+    console.log('📊 Checking furniture changes:');
+    console.log('  Current IDs:', Array.from(currentIds));
+    console.log('  Previous IDs:', Array.from(previousIds));
+    console.log('  Groups in scene:', furnitureGroupsRef.current.length);
+    
+    const idsMatch = currentIds.size === previousIds.size &&
+                     currentIds.size > 0 &&
+                     [...currentIds].every(id => previousIds.has(id));
+    
+    if (idsMatch && furnitureGroupsRef.current.length > 0) {
+      // Only transforms changed - update existing objects without reloading
+      console.log('🔄 Updating transforms only (no reload)');
+      
+      furnitureList.forEach(furniture => {
+        const group = furnitureGroupsRef.current.find(g => g.userData.furnitureId === furniture.id);
+        if (group) {
+          console.log('  ✏️ Updating:', furniture.id, 'scale:', furniture.placement.scale || 1);
+          // Update transforms
+          group.position.set(
+            furniture.placement.x || 0,
+            furniture.placement.y || 0,
+            furniture.placement.z || 0
+          );
+          group.rotation.y = furniture.placement.rotationY || 0;
+          const scale = furniture.placement.scale || 1;
+          group.scale.set(scale, scale, scale);
+        } else {
+          console.log('  ⚠️ Group not found for:', furniture.id);
+        }
+      });
+      
+      return;
+    }
+
+    // Furniture was added or removed - full reload needed
+    console.log('🪑 Full furniture reload - count:', furnitureList.length);
+    
+    // Update previous IDs
+    previousFurnitureIdsRef.current = currentIds;
+
     // Remove old furniture
     furnitureGroupsRef.current.forEach(group => {
+      console.log('  ❌ Removing:', group.userData.furnitureId);
       scene.remove(group);
     });
     furnitureGroupsRef.current = [];
@@ -274,20 +372,28 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
       Promise.all(
         furnitureList.map(async (furniture) => {
           try {
+            console.log('  ➕ Loading:', furniture.id, 'scale:', furniture.placement.scale || 1);
             const furnitureGroup = await loadFurnitureModel(furniture.analysis);
             
+            // Set position
             furnitureGroup.position.set(
               furniture.placement.x || 0,
-              0,
+              furniture.placement.y || 0,
               furniture.placement.z || 0
             );
             
+            // Set rotation
             furnitureGroup.rotation.y = furniture.placement.rotationY || 0;
-            furnitureGroup.scale.set(1, 1, 1);
+            
+            // Set scale
+            const scale = furniture.placement.scale || 1;
+            furnitureGroup.scale.set(scale, scale, scale);
+            
             furnitureGroup.userData.furnitureId = furniture.id;
             furnitureGroup.userData.draggable = true;
             
             scene.add(furnitureGroup);
+            console.log('    ✅ Added with scale:', scale);
             return furnitureGroup;
           } catch (error) {
             console.error("Error loading furniture:", error);
@@ -296,72 +402,83 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
         })
       ).then(groups => {
         furnitureGroupsRef.current = groups.filter(g => g !== null);
+        console.log('  ✅ All furniture loaded. Total:', furnitureGroupsRef.current.length);
         setIsLoading(false);
       });
+    } else {
+      // No furniture - clear the scene
+      setIsLoading(false);
     }
   }, [furnitureList]);
 
+  // Debounced update function
+  const debouncedUpdate = useCallback((furnitureId, updates) => {
+    if (updateTimeoutRef.current) {
+      clearTimeout(updateTimeoutRef.current);
+    }
+    
+    updateTimeoutRef.current = setTimeout(() => {
+      if (onFurnitureUpdate) {
+        const updatedList = furnitureListRef.current.map(f => {
+          if (f.id === furnitureId) {
+            return {
+              ...f,
+              placement: {
+                ...f.placement,
+                ...updates
+              }
+            };
+          }
+          return f;
+        });
+        onFurnitureUpdate(updatedList);
+      }
+    }, 100);
+  }, [onFurnitureUpdate]);
+
   // Transform control handlers
-  const handleRotate = (radians) => {
+  const handleRotate = useCallback((radians) => {
     if (selectedFurniture) {
+      console.log('🔄 Rotating to:', radians);
       selectedFurniture.rotation.y = radians;
       updateFurnitureState(selectedFurniture);
       updateOutline(selectedFurniture);
       
-      // Update furniture list
-      if (onFurnitureUpdate) {
-        const updatedList = furnitureList.map(f => {
-          if (f.id === selectedFurniture.userData.furnitureId) {
-            return {
-              ...f,
-              placement: {
-                ...f.placement,
-                rotationY: radians
-              }
-            };
-          }
-          return f;
-        });
-        onFurnitureUpdate(updatedList);
-      }
+      debouncedUpdate(selectedFurniture.userData.furnitureId, {
+        rotationY: radians
+      });
     }
-  };
+  }, [selectedFurniture, debouncedUpdate, updateFurnitureState, updateOutline]);
 
-  const handleScale = (axis, value) => {
+  const handleScale = useCallback((axis, value) => {
     if (selectedFurniture) {
+      console.log('📏 Scaling to:', value);
       selectedFurniture.scale.set(value, value, value);
       updateFurnitureState(selectedFurniture);
       updateOutline(selectedFurniture);
+      
+      debouncedUpdate(selectedFurniture.userData.furnitureId, {
+        scale: value
+      });
     }
-  };
+  }, [selectedFurniture, debouncedUpdate, updateFurnitureState, updateOutline]);
 
-  const handlePositionY = (value) => {
+  const handlePositionY = useCallback((value) => {
     if (selectedFurniture) {
+      console.log('⬆️ Setting Y position to:', value);
       selectedFurniture.position.y = value;
       updateFurnitureState(selectedFurniture);
       updateOutline(selectedFurniture);
       
-      // Update furniture list
-      if (onFurnitureUpdate) {
-        const updatedList = furnitureList.map(f => {
-          if (f.id === selectedFurniture.userData.furnitureId) {
-            return {
-              ...f,
-              placement: {
-                ...f.placement,
-                y: value
-              }
-            };
-          }
-          return f;
-        });
-        onFurnitureUpdate(updatedList);
-      }
+      debouncedUpdate(selectedFurniture.userData.furnitureId, {
+        y: value
+      });
     }
-  };
+  }, [selectedFurniture, debouncedUpdate, updateFurnitureState, updateOutline]);
 
   const handleDelete = () => {
     if (selectedFurniture && sceneRef.current && onFurnitureUpdate) {
+      console.log('🗑️ Deleting furniture:', selectedFurniture.userData.furnitureId);
       sceneRef.current.remove(selectedFurniture);
       furnitureGroupsRef.current = furnitureGroupsRef.current.filter(g => g !== selectedFurniture);
       
@@ -377,6 +494,7 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
   };
 
   const handleDeselect = () => {
+    console.log('❌ Deselecting furniture');
     setSelectedFurniture(null);
     setFurnitureState(null);
     if (outlineRef.current) {

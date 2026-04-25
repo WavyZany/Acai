@@ -11,11 +11,17 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
     furnitureAnalysis && placement ? [{
       id: Date.now(),
       analysis: furnitureAnalysis,
-      placement: placement
+      placement: {
+        ...placement,
+        scale: placement.scale || 1,  // Ensure scale exists
+        y: placement.y || 0  // Ensure y exists
+      }
     }] : []
   );
   
   const [isAddingFurniture, setIsAddingFurniture] = useState(false);
+
+  console.log('🏠 StageThree render - furniture count:', furnitureList.length);
 
   // Initialize undo/redo with current furniture list
   const {
@@ -27,12 +33,13 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
     canRedo
   } = useUndoRedo(furnitureList);
 
-  // Sync furniture list with undo/redo state
-  React.useEffect(() => {
-    setFurnitureList(furnitureState);
-  }, [furnitureState]);
+  // REMOVED: The problematic sync that was causing constant reloads
+  // React.useEffect(() => {
+  //   setFurnitureList(furnitureState);
+  // }, [furnitureState]);
 
   const handleAddFurniture = useCallback(async (fileOrPreset) => {
+    console.log('➕ Adding furniture:', fileOrPreset);
     setIsAddingFurniture(true);
     
     try {
@@ -54,11 +61,13 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           metalness: 0.0
         };
 
-        // Generate random placement
+        // Generate random placement with default scale
         newPlacement = {
           x: (Math.random() - 0.5) * 4,
+          y: 0,
           z: (Math.random() - 0.5) * 4,
           rotationY: Math.random() * Math.PI * 2,
+          scale: 1,  // Default scale
           harmony: 85,
           narrative: `${fileOrPreset.charAt(0).toUpperCase() + fileOrPreset.slice(1)} added to the room.`
         };
@@ -67,6 +76,13 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
         const base64 = await fileToBase64(fileOrPreset);
         newFurnitureAnalysis = await analyzeFurniture(base64);
         newPlacement = await generatePlacement(roomAnalysis, newFurnitureAnalysis);
+        // Ensure scale exists
+        if (!newPlacement.scale) {
+          newPlacement.scale = 1;
+        }
+        if (newPlacement.y === undefined) {
+          newPlacement.y = 0;
+        }
       }
 
       const newFurniture = {
@@ -75,24 +91,39 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
         placement: newPlacement
       };
 
+      console.log('  ✅ New furniture created with scale:', newPlacement.scale);
       const updatedList = [...furnitureList, newFurniture];
       setFurnitureList(updatedList);
       pushState(updatedList);
       
     } catch (error) {
-      console.error('Error adding furniture:', error);
+      console.error('❌ Error adding furniture:', error);
     } finally {
       setIsAddingFurniture(false);
     }
   }, [furnitureList, roomAnalysis, pushState]);
 
+  const handleFurnitureUpdate = useCallback((updatedList) => {
+    console.log('💾 Furniture updated - count:', updatedList.length);
+    setFurnitureList(updatedList);
+    pushState(updatedList);
+  }, [pushState]);
+
   const handleUndo = useCallback(() => {
-    undo();
-  }, [undo]);
+    console.log('⏪ Undo');
+    if (canUndo) {
+      setFurnitureList(furnitureState);
+      undo();
+    }
+  }, [canUndo, undo, furnitureState]);
 
   const handleRedo = useCallback(() => {
-    redo();
-  }, [redo]);
+    console.log('⏩ Redo');
+    if (canRedo) {
+      setFurnitureList(furnitureState);
+      redo();
+    }
+  }, [canRedo, redo, furnitureState]);
 
   // Handle keyboard shortcuts
   React.useEffect(() => {
@@ -200,6 +231,9 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
                         <span className="furniture-name">{furniture.analysis.selectedModel}</span>
                         <span className="furniture-details">
                           {furniture.analysis.width}m × {furniture.analysis.height}m
+                          {furniture.placement.scale && furniture.placement.scale !== 1 && (
+                            <span className="scale-indicator"> • {furniture.placement.scale.toFixed(1)}x</span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -214,10 +248,7 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
             <RoomViewer 
               roomData={roomAnalysis}
               furnitureList={furnitureList}
-              onFurnitureUpdate={(updatedList) => {
-                setFurnitureList(updatedList);
-                pushState(updatedList);
-              }}
+              onFurnitureUpdate={handleFurnitureUpdate}
             />
           </div>
         </div>
