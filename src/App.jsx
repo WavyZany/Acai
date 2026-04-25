@@ -1,107 +1,318 @@
-import { useEffect, useRef } from "react"
-import * as THREE from "three"
-import { buildRoom } from "./builders/roomBuilder"
-import { buildLighting } from "./builders/lightingBuilder"
-import { loadFurnitureModel } from "./builders/modelLoader"
+import { useState } from "react"
+import { analyzeRoom, analyzeFurniture, generatePlacement } from "./hooks/useGemini"
+import { fileToBase64, createPreviewUrl, validateImageFile } from "./utils/imageUtils"
 
-const testRoomData = {
-  wallColor: "#EDE6D8",
-  floorType: "Hardwood",
-}
+const initialState = {
+  // UI state
+  stage: 1,
+  loading: false,
+  loadingMessage: "",
+  error: null,
 
-const testFurnitureData = {
-  selectedModel: "chair",   // must match a key in your modelRegistry
-  primaryColor: "#8B7052",
-  secondaryColor: "#5A4032",
-  roughness: 0.75,
-  metalness: 0.0,
-  width: 0.55,
-  height: 0.9,
-  depth: 0.55,
+  // Room pipeline
+  roomImageUrl: null,
+  roomImageBase64: null,
+  roomAnalysis: null,
+
+  // Furniture pipeline
+  furnitureImageUrl: null,
+  furnitureImageBase64: null,
+  furnitureAnalysis: null,
+
+  // Placement
+  placement: null,
 }
 
 export default function App() {
-  const mountRef = useRef(null)
+  const [state, setState] = useState(initialState)
 
-  useEffect(() => {
-    const el = mountRef.current
-    if (!el) return
+  // ── Helper to update individual state fields ─────────────────────────────
+  const update = (fields) => setState((prev) => ({ ...prev, ...fields }))
 
-    let renderer, raf
-    let cleanup = () => {}
+  // ── Room image upload handler ─────────────────────────────────────────────
+  const handleRoomFile = async (file) => {
+    const validation = validateImageFile(file)
+    if (!validation.valid) {
+      update({ error: validation.error })
+      return
+    }
 
-    const timer = setTimeout(async () => {
-      const w = el.offsetWidth || 700
-      const h = el.offsetHeight || 440
+    update({
+      error: null,
+      roomImageUrl: createPreviewUrl(file),
+      roomImageBase64: null,
+      roomAnalysis: null,
+    })
 
-      renderer = new THREE.WebGLRenderer({ antialias: true })
-      renderer.setSize(w, h)
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-      renderer.shadowMap.enabled = true
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap
-      renderer.setClearColor(0x0e0c0a)
-      el.appendChild(renderer.domElement)
+    const base64 = await fileToBase64(file)
+    update({ roomImageBase64: base64 })
+  }
 
-      const scene = new THREE.Scene()
-      const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60)
+  // ── Furniture image upload handler ────────────────────────────────────────
+  const handleFurnitureFile = async (file) => {
+    const validation = validateImageFile(file)
+    if (!validation.valid) {
+      update({ error: validation.error })
+      return
+    }
 
-      buildLighting(scene)
-      buildRoom(scene, testRoomData)
+    update({
+      error: null,
+      furnitureImageUrl: createPreviewUrl(file),
+      furnitureImageBase64: null,
+      furnitureAnalysis: null,
+      placement: null,
+    })
 
-      // Load the furniture model and add to scene
-      const furnitureGroup = await loadFurnitureModel(testFurnitureData)
-      furnitureGroup.position.set(0, 0, -1)  // place it in the room
-      scene.add(furnitureGroup)
+    const base64 = await fileToBase64(file)
+    update({ furnitureImageBase64: base64 })
+  }
 
-      // Camera setup
-      let theta = 0.45, phi = 0.55
-      const radius = 10
+  // ── Stage 1 → 2: Scan room ────────────────────────────────────────────────
+  const handleScanRoom = async () => {
+    if (!state.roomImageBase64) return
 
-      const updateCamera = () => {
-        camera.position.set(
-          radius * Math.sin(theta) * Math.cos(phi),
-          radius * Math.sin(phi) + 0.5,
-          radius * Math.cos(theta) * Math.cos(phi)
-        )
-        camera.lookAt(0, 0.8, -0.5)
-      }
-      updateCamera()
+    update({
+      loading: true,
+      loadingMessage: "Scanning room architecture...",
+      error: null,
+    })
 
-      let isDragging = false, lastX = 0, lastY = 0
-      const onMouseDown = (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY }
-      const onMouseUp = () => { isDragging = false }
-      const onMouseMove = (e) => {
-        if (!isDragging) return
-        theta -= (e.clientX - lastX) * 0.007
-        phi = Math.max(0.12, Math.min(1.3, phi + (e.clientY - lastY) * 0.006))
-        lastX = e.clientX; lastY = e.clientY
-        updateCamera()
-      }
+    const roomAnalysis = await analyzeRoom(state.roomImageBase64)
 
-      renderer.domElement.addEventListener("mousedown", onMouseDown)
-      window.addEventListener("mouseup", onMouseUp)
-      window.addEventListener("mousemove", onMouseMove)
-      renderer.domElement.style.cursor = "grab"
+    update({
+      loading: false,
+      roomAnalysis,
+      stage: 2,
+    })
+  }
 
-      const animate = () => { raf = requestAnimationFrame(animate); renderer.render(scene, camera) }
-      animate()
+  // ── Stage 2 → 3: Analyze furniture and generate placement ─────────────────
+  const handlePlaceInRoom = async () => {
+    if (!state.furnitureImageBase64) return
 
-      cleanup = () => {
-        cancelAnimationFrame(raf)
-        renderer.domElement.removeEventListener("mousedown", onMouseDown)
-        window.removeEventListener("mouseup", onMouseUp)
-        window.removeEventListener("mousemove", onMouseMove)
-        renderer.dispose()
-        if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement)
-      }
-    }, 60)
+    // Step 1: Analyze the furniture photo
+    update({
+      loading: true,
+      loadingMessage: "Extracting furniture details...",
+      error: null,
+    })
 
-    return () => { clearTimeout(timer); cleanup() }
-  }, [])
+    const furnitureAnalysis = await analyzeFurniture(state.furnitureImageBase64)
 
+    // Step 2: Generate placement using both analyses
+    update({ loadingMessage: "Computing optimal placement..." })
+
+    const placement = await generatePlacement(state.roomAnalysis, furnitureAnalysis)
+
+    update({
+      loading: false,
+      furnitureAnalysis,
+      placement,
+      stage: 3,
+    })
+  }
+
+  // ── Reset everything back to Stage 1 ─────────────────────────────────────
+  const handleReset = () => {
+    setState(initialState)
+  }
+
+  // ── Render the correct stage ──────────────────────────────────────────────
   return (
-    <div style={{ padding: 40, background: "#0C0A08", minHeight: "100vh" }}>
-      <div ref={mountRef} style={{ width: "100%", height: "440px", borderRadius: 16, overflow: "hidden" }} />
+    <div style={{ minHeight: "100vh", background: "#0C0A08", color: "#EDE8E0" }}>
+
+      {/* Temporary stage indicator so you can see state changing */}
+      <div style={{ padding: 20, fontFamily: "monospace", color: "#C4A265" }}>
+        STAGE: {state.stage} |
+        LOADING: {state.loading ? "yes" : "no"} |
+        ROOM: {state.roomAnalysis ? "✓" : "–"} |
+        FURNITURE: {state.furnitureAnalysis ? "✓" : "–"} |
+        PLACEMENT: {state.placement ? "✓" : "–"}
+      </div>
+
+      {state.error && (
+        <div style={{ padding: "10px 20px", color: "#C47A65", fontFamily: "monospace" }}>
+          Error: {state.error}
+        </div>
+      )}
+
+      {state.loading && (
+        <div style={{ padding: "10px 20px", color: "#C4A265", fontFamily: "monospace" }}>
+          {state.loadingMessage}
+        </div>
+      )}
+
+      {/* ── Stage 1 ── */}
+      {state.stage === 1 && (
+        <div style={{ padding: 40 }}>
+          <h2 style={{ color: "#EDE8E0" }}>Stage 1 — Upload Room Photo</h2>
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleRoomFile(e.target.files[0])}
+            style={{ display: "block", marginBottom: 20, color: "#EDE8E0" }}
+          />
+
+          {state.roomImageUrl && (
+            <img
+              src={state.roomImageUrl}
+              alt="Room preview"
+              style={{ width: 300, borderRadius: 8, marginBottom: 20, display: "block" }}
+            />
+          )}
+
+          <button
+            onClick={handleScanRoom}
+            disabled={!state.roomImageBase64 || state.loading}
+            style={{
+              padding: "12px 32px",
+              background: state.roomImageBase64 ? "#C4A265" : "#2A2722",
+              color: state.roomImageBase64 ? "#0C0A08" : "#5A5650",
+              border: "none",
+              borderRadius: 100,
+              cursor: state.roomImageBase64 ? "pointer" : "not-allowed",
+              fontWeight: 700,
+            }}
+          >
+            {state.loading ? state.loadingMessage : "Scan Room →"}
+          </button>
+        </div>
+      )}
+
+      {/* ── Stage 2 ── */}
+      {state.stage === 2 && (
+        <div style={{ padding: 40 }}>
+          <h2 style={{ color: "#EDE8E0" }}>Stage 2 — Upload Furniture Photo</h2>
+
+          {/* Room analysis summary */}
+          {state.roomAnalysis && (
+            <div style={{
+              background: "#181613",
+              borderRadius: 12,
+              padding: 20,
+              marginBottom: 24,
+              fontFamily: "monospace",
+              fontSize: 13,
+              color: "#A09888",
+            }}>
+              <div style={{ color: "#C4A265", marginBottom: 8 }}>ROOM SCANNED ✓</div>
+              <div>Style: {state.roomAnalysis.style}</div>
+              <div>Lighting: {state.roomAnalysis.lighting}</div>
+              <div>Floor: {state.roomAnalysis.floorType}</div>
+              <div>Mood: {state.roomAnalysis.mood}</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                {state.roomAnalysis.palette?.map((color, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 4,
+                      background: color,
+                      border: "1px solid #2A2722"
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleFurnitureFile(e.target.files[0])}
+            style={{ display: "block", marginBottom: 20, color: "#EDE8E0" }}
+          />
+
+          {state.furnitureImageUrl && (
+            <img
+              src={state.furnitureImageUrl}
+              alt="Furniture preview"
+              style={{ width: 300, borderRadius: 8, marginBottom: 20, display: "block" }}
+            />
+          )}
+
+          <button
+            onClick={handlePlaceInRoom}
+            disabled={!state.furnitureImageBase64 || state.loading}
+            style={{
+              padding: "12px 32px",
+              background: state.furnitureImageBase64 ? "#C4A265" : "#2A2722",
+              color: state.furnitureImageBase64 ? "#0C0A08" : "#5A5650",
+              border: "none",
+              borderRadius: 100,
+              cursor: state.furnitureImageBase64 ? "pointer" : "not-allowed",
+              fontWeight: 700,
+            }}
+          >
+            {state.loading ? state.loadingMessage : "Place in Room →"}
+          </button>
+        </div>
+      )}
+
+      {/* ── Stage 3 ── */}
+      {state.stage === 3 && (
+        <div style={{ padding: 40 }}>
+          <h2 style={{ color: "#EDE8E0" }}>Stage 3 — Placement Preview</h2>
+
+          {state.furnitureAnalysis && (
+            <div style={{
+              background: "#181613",
+              borderRadius: 12,
+              padding: 20,
+              marginBottom: 24,
+              fontFamily: "monospace",
+              fontSize: 13,
+              color: "#A09888",
+            }}>
+              <div style={{ color: "#C4A265", marginBottom: 8 }}>FURNITURE ANALYZED ✓</div>
+              <div>Model: {state.furnitureAnalysis.selectedModel}</div>
+              <div>Style: {state.furnitureAnalysis.style}</div>
+              <div>Material: {state.furnitureAnalysis.material}</div>
+              <div>Dimensions: {state.furnitureAnalysis.width}m × {state.furnitureAnalysis.height}m × {state.furnitureAnalysis.depth}m</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <div style={{ width: 24, height: 24, borderRadius: 4, background: state.furnitureAnalysis.primaryColor, border: "1px solid #2A2722" }} />
+                <div style={{ width: 24, height: 24, borderRadius: 4, background: state.furnitureAnalysis.secondaryColor, border: "1px solid #2A2722" }} />
+              </div>
+            </div>
+          )}
+
+          {state.placement && (
+            <div style={{
+              background: "#181613",
+              borderRadius: 12,
+              padding: 20,
+              marginBottom: 24,
+              fontFamily: "monospace",
+              fontSize: 13,
+              color: "#A09888",
+            }}>
+              <div style={{ color: "#C4A265", marginBottom: 8 }}>PLACEMENT GENERATED ✓</div>
+              <div>Position: x={state.placement.x?.toFixed(2)}, z={state.placement.z?.toFixed(2)}</div>
+              <div>Rotation: {state.placement.rotationY?.toFixed(2)} rad</div>
+              <div>Harmony: {state.placement.harmony}/100</div>
+              <div style={{ marginTop: 8 }}>{state.placement.narrative}</div>
+            </div>
+          )}
+
+          <button
+            onClick={handleReset}
+            style={{
+              padding: "12px 32px",
+              background: "transparent",
+              color: "#C4A265",
+              border: "1px solid #C4A265",
+              borderRadius: 100,
+              cursor: "pointer",
+              fontWeight: 700,
+            }}
+          >
+            ← Start Over
+          </button>
+        </div>
+      )}
     </div>
   )
 }
