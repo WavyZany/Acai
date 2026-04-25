@@ -183,10 +183,16 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
             throw new Error(`Could not find ${command.target}`);
           }
 
-          console.log('✅ Found furniture:', furniture.analysis.selectedModel, 'Scaling to:', command.value);
+          // Handle relative vs absolute scaling
+          const currentScale = furniture.placement.scale || 1;
+          const newScale = command.relative
+            ? currentScale * command.value
+            : command.value;
+
+          console.log('✅ Found furniture:', furniture.analysis.selectedModel, 'Current scale:', currentScale, 'New scale:', newScale);
           const updatedList = furnitureList.map(f =>
             f.id === furniture.id
-              ? { ...f, placement: { ...f.placement, scale: command.value } }
+              ? { ...f, placement: { ...f.placement, scale: newScale } }
               : f
           );
           
@@ -217,9 +223,16 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
 
           // Convert degrees to radians
           const rotationRadians = (command.value * Math.PI) / 180;
+          
+          // Handle relative vs absolute rotation
+          const currentRotation = furniture.placement.rotationY || 0;
+          const newRotation = command.relative
+            ? currentRotation + rotationRadians
+            : rotationRadians;
+          
           const updatedList = furnitureList.map(f =>
             f.id === furniture.id
-              ? { ...f, placement: { ...f.placement, rotationY: rotationRadians } }
+              ? { ...f, placement: { ...f.placement, rotationY: newRotation } }
               : f
           );
           
@@ -247,14 +260,29 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
           }
 
           // command.value should be { x, z } from Gemini
+          // If value is null, provide default movement of 1 unit
+          const moveValue = command.value || { x: 1, z: 0 };
+          
+          // Handle relative vs absolute positioning
+          const currentX = furniture.placement.x || 0;
+          const currentZ = furniture.placement.z || 0;
+          
+          const newX = command.relative
+            ? currentX + (moveValue.x || 0)
+            : (moveValue.x ?? currentX);
+          
+          const newZ = command.relative
+            ? currentZ + (moveValue.z || 0)
+            : (moveValue.z ?? currentZ);
+          
           const updatedList = furnitureList.map(f =>
             f.id === furniture.id
               ? {
                   ...f,
                   placement: {
                     ...f.placement,
-                    x: command.value.x ?? f.placement.x,
-                    z: command.value.z ?? f.placement.z
+                    x: newX,
+                    z: newZ
                   }
                 }
               : f
@@ -283,9 +311,20 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
             throw new Error(`Could not find ${command.target}`);
           }
 
+          // Handle relative vs absolute height adjustment
+          // Default to 0.5m if no value specified
+          const heightValue = command.value !== null && command.value !== undefined
+            ? command.value
+            : 0.5;
+          
+          const currentY = furniture.placement.y || 0;
+          const newY = command.relative
+            ? currentY + heightValue
+            : heightValue;
+
           const updatedList = furnitureList.map(f =>
             f.id === furniture.id
-              ? { ...f, placement: { ...f.placement, y: command.value } }
+              ? { ...f, placement: { ...f.placement, y: newY } }
               : f
           );
           

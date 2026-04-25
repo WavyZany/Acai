@@ -1,52 +1,96 @@
 export const getVoiceCommandPrompt = (command, furnitureList) => {
-  const furnitureInfo = furnitureList.map(f => 
-    `- ${f.analysis.selectedModel} (ID: ${f.id})`
-  ).join('\n');
+  const furnitureInfo = furnitureList.map(f =>
+    `${f.analysis.selectedModel} (ID: ${f.id})`
+  ).join(', ');
 
-  return `You are a voice command parser for a 3D interior design application. Parse the user's voice command and extract the action they want to perform on furniture.
+  return `You are a voice command parser for a 3D furniture placement application. Parse the user's command into a JSON object.
 
-AVAILABLE FURNITURE IN SCENE:
-${furnitureInfo || 'No furniture in scene'}
-
-AVAILABLE ACTIONS:
-1. SCALE - Change the size of furniture (scale value between 0.1 and 3.0)
-2. ROTATE - Rotate furniture (degrees 0-360, or relative like "90 degrees left")
-3. MOVE - Move furniture to a position (x, z coordinates)
-4. HEIGHT - Change vertical position (y coordinate, 0-3 meters)
-5. DELETE - Remove furniture from scene
-6. SELECT - Select a specific piece of furniture
-
-COMMAND EXAMPLES:
-- "Make the chair bigger" → scale chair to 1.5
-- "Scale the table to 0.8" → scale table to 0.8
-- "Rotate the chair 180 degrees" → rotate chair to 180°
-- "Turn the table 90 degrees right" → rotate table +90° from current
-- "Move the chair to the left" → move chair x: -2
-- "Raise the table up" → increase table y position
-- "Delete the chair" → remove chair
-- "Select the table" → select table for editing
-
+FURNITURE IN SCENE: ${furnitureInfo || 'none'}
 USER COMMAND: "${command}"
 
-RESPONSE FORMAT (JSON only, no markdown):
-{
-  "action": "scale" | "rotate" | "move" | "height" | "delete" | "select" | "unknown",
-  "target": "chair" | "table" | "furniture name" | "selected",
-  "value": number or object with x/y/z,
-  "relative": true/false (for relative changes like "bigger" or "rotate left"),
-  "confidence": 0-100,
-  "message": "Human-readable confirmation message"
-}
+YOUR TASK: Convert the command to JSON format with these exact fields:
 
-RULES:
-1. If command is ambiguous, use "selected" as target (acts on currently selected furniture)
-2. For relative commands like "bigger", "smaller", use relative: true and suggest a multiplier
-3. For "rotate left/right", convert to relative degrees (+90 or -90)
-4. If furniture name not found, suggest closest match or use "selected"
-5. Always include a friendly confirmation message
-6. If command is unclear, set action to "unknown" and explain why
+FIELD DEFINITIONS:
+1. "action" - Must be one of these exact strings:
+   - "scale" = change size (bigger/smaller/resize)
+   - "rotate" = turn/spin/rotate the object
+   - "move" = reposition/shift/relocate the object
+   - "height" = raise/lower/adjust vertical position
+   - "delete" = remove/delete the object
+   - "select" = highlight/select/focus on the object
 
-Parse the command now:`;
+2. "target" - The furniture name from the scene (e.g., "chair", "table", "sofa")
+
+3. "value" - Depends on action:
+   - scale: number (0.5 = half size, 1.5 = 50% bigger, 2.0 = double size)
+   - rotate: degrees (90, 180, 270, 45, etc.)
+   - move: object with x and z coordinates like {"x": 1.0, "z": -0.5}
+   - height: meters (0.5, 1.0, 1.5, etc.)
+   - delete: null
+   - select: null
+
+4. "relative" - Boolean:
+   - true = modify current value (add to existing)
+   - false = set absolute value (replace existing)
+   - Use true for: "bigger", "smaller", "turn", "rotate", "move left/right/forward/back"
+   - Use false for: "delete", "select", specific measurements
+
+5. "confidence" - Number 0-100 indicating how certain you are about the interpretation
+
+6. "message" - Brief human-readable description of what will happen
+
+COMPREHENSIVE EXAMPLES:
+
+DELETE COMMANDS:
+"delete the chair" → {"action":"delete","target":"chair","value":null,"relative":false,"confidence":100,"message":"Deleting the chair"}
+"remove table" → {"action":"delete","target":"table","value":null,"relative":false,"confidence":100,"message":"Removing the table"}
+"get rid of the sofa" → {"action":"delete","target":"sofa","value":null,"relative":false,"confidence":95,"message":"Deleting the sofa"}
+
+SCALE COMMANDS (BIGGER):
+"make chair bigger" → {"action":"scale","target":"chair","value":1.5,"relative":true,"confidence":95,"message":"Making the chair 50% bigger"}
+"make the table larger" → {"action":"scale","target":"table","value":1.5,"relative":true,"confidence":95,"message":"Making the table larger"}
+"increase sofa size" → {"action":"scale","target":"sofa","value":1.5,"relative":true,"confidence":95,"message":"Increasing sofa size"}
+"double the chair size" → {"action":"scale","target":"chair","value":2.0,"relative":true,"confidence":100,"message":"Doubling the chair size"}
+
+SCALE COMMANDS (SMALLER):
+"make chair smaller" → {"action":"scale","target":"chair","value":0.5,"relative":true,"confidence":95,"message":"Making the chair 50% smaller"}
+"shrink the table" → {"action":"scale","target":"table","value":0.5,"relative":true,"confidence":95,"message":"Shrinking the table"}
+"reduce sofa size" → {"action":"scale","target":"sofa","value":0.5,"relative":true,"confidence":95,"message":"Reducing sofa size"}
+"make it half size" → {"action":"scale","target":"chair","value":0.5,"relative":true,"confidence":90,"message":"Making it half size"}
+
+ROTATE COMMANDS:
+"rotate chair 90 degrees" → {"action":"rotate","target":"chair","value":90,"relative":true,"confidence":100,"message":"Rotating chair 90 degrees"}
+"turn the table around" → {"action":"rotate","target":"table","value":180,"relative":true,"confidence":95,"message":"Turning the table 180 degrees"}
+"spin sofa 45 degrees" → {"action":"rotate","target":"sofa","value":45,"relative":true,"confidence":100,"message":"Rotating sofa 45 degrees"}
+"rotate it left" → {"action":"rotate","target":"chair","value":-90,"relative":true,"confidence":85,"message":"Rotating left 90 degrees"}
+"turn right" → {"action":"rotate","target":"chair","value":90,"relative":true,"confidence":85,"message":"Rotating right 90 degrees"}
+
+MOVE COMMANDS:
+"move chair forward" → {"action":"move","target":"chair","value":{"x":0,"z":-1},"relative":true,"confidence":90,"message":"Moving chair forward"}
+"move table back" → {"action":"move","target":"table","value":{"x":0,"z":1},"relative":true,"confidence":90,"message":"Moving table backward"}
+"shift sofa left" → {"action":"move","target":"sofa","value":{"x":-1,"z":0},"relative":true,"confidence":90,"message":"Moving sofa left"}
+"move it right" → {"action":"move","target":"chair","value":{"x":1,"z":0},"relative":true,"confidence":85,"message":"Moving right"}
+
+HEIGHT COMMANDS:
+"raise chair" → {"action":"height","target":"chair","value":0.5,"relative":true,"confidence":90,"message":"Raising chair by 0.5m"}
+"lower table" → {"action":"height","target":"table","value":-0.5,"relative":true,"confidence":90,"message":"Lowering table by 0.5m"}
+"lift sofa up" → {"action":"height","target":"sofa","value":0.5,"relative":true,"confidence":90,"message":"Lifting sofa up"}
+
+SELECT COMMANDS:
+"select chair" → {"action":"select","target":"chair","value":null,"relative":false,"confidence":100,"message":"Selecting the chair"}
+"highlight table" → {"action":"select","target":"table","value":null,"relative":false,"confidence":95,"message":"Highlighting the table"}
+"focus on sofa" → {"action":"select","target":"sofa","value":null,"relative":false,"confidence":90,"message":"Focusing on the sofa"}
+
+IMPORTANT RULES:
+1. ONLY output the JSON object - no explanations, no markdown, no backticks, no extra text
+2. The JSON must be valid and parseable
+3. Match the target name to furniture in the scene
+4. If command is unclear, set action to "unknown" and confidence to 0
+5. Always include all 6 fields in the JSON
+
+Now parse this command: "${command}"
+
+JSON output:`;
 };
 
 // Made with Bob
