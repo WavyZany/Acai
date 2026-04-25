@@ -1,6 +1,7 @@
 import { ROOM_ANALYSIS_PROMPT } from "../prompts/roomAnalysisPrompt";
 import { getFurniturePrompt } from "../prompts/furniturePrompt";
 import { getPlacementPrompt } from "../prompts/placementPrompt";
+import { getVoiceCommandPrompt } from "../prompts/voiceCommandPrompt";
 import {
   safeParseJSON,
   mergeWithFallback,
@@ -181,5 +182,48 @@ export const generatePlacement = async (roomData, furnitureData) => {
   } catch (error) {
     console.error("generatePlacement failed:", error.message);
     return PLACEMENT_FALLBACK;
+  }
+};
+
+// ── Call 4: Voice Command Parsing ─────────────────────────────────────────────
+export const parseVoiceCommand = async (transcript, furnitureList) => {
+  console.log("Gemini: parsing voice command...", transcript);
+
+  try {
+    const rawText = await callGemini([
+      textPart(getVoiceCommandPrompt(transcript, furnitureList)),
+    ]);
+
+    console.log("Gemini raw voice command response:", rawText);
+
+    const parsed = safeParseJSON(rawText, {
+      action: "unknown",
+      target: null,
+      value: null,
+      confidence: 0,
+      message: "Could not understand the command",
+    });
+
+    // Validate action is one of the allowed types
+    const validActions = ["scale", "rotate", "move", "height", "delete", "select", "unknown"];
+    if (!validActions.includes(parsed.action)) {
+      parsed.action = "unknown";
+    }
+
+    // Ensure confidence is between 0 and 1
+    parsed.confidence = Math.min(1, Math.max(0, parseFloat(parsed.confidence) || 0));
+
+    console.log("Gemini voice command result:", parsed);
+    return parsed;
+
+  } catch (error) {
+    console.error("parseVoiceCommand failed:", error.message);
+    return {
+      action: "unknown",
+      target: null,
+      value: null,
+      confidence: 0,
+      message: "Failed to process voice command",
+    };
   }
 };
