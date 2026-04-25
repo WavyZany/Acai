@@ -1,8 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import RoomViewer from './RoomViewer';
 import FurnitureSidebar from './FurnitureSidebar';
+import VoiceCommandButton from './VoiceCommandButton';
 import { useUndoRedo } from '../hooks/useUndoRedo';
-import { analyzeFurniture, generatePlacement } from '../hooks/useGemini';
+import { analyzeFurniture, generatePlacement, parseVoiceCommand } from '../hooks/useGemini';
 import { fileToBase64 } from '../utils/imageUtils';
 import './StageThree.css';
 
@@ -20,6 +21,7 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
   );
   
   const [isAddingFurniture, setIsAddingFurniture] = useState(false);
+  const [selectedFurnitureId, setSelectedFurnitureId] = useState(null);
 
   console.log('🏠 StageThree render - furniture count:', furnitureList.length);
 
@@ -141,6 +143,187 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
+  // Voice command handler
+  const handleVoiceCommand = useCallback(async (transcript) => {
+    console.log('🎤 Voice command received:', transcript);
+    console.log('📋 Current furniture list:', furnitureList);
+    
+    try {
+      // Parse the command with Gemini
+      const command = await parseVoiceCommand(transcript, furnitureList);
+      console.log('🤖 Parsed command:', command);
+
+      // Check confidence threshold
+      if (command.confidence < 0.5) {
+        console.warn('⚠️ Low confidence:', command.confidence);
+        throw new Error(command.message || 'Command not understood clearly');
+      }
+
+      console.log('✅ Executing action:', command.action, 'on target:', command.target, 'with value:', command.value);
+
+      // Execute the command
+      switch (command.action) {
+        case 'scale': {
+          console.log('📏 Scale command');
+          if (!command.target) {
+            throw new Error('No furniture specified for scaling');
+          }
+          
+          console.log('🔍 Looking for furniture:', command.target);
+          const furniture = furnitureList.find(f => {
+            const match = f.id === command.target ||
+                         f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase());
+            console.log(`  Checking ${f.analysis.selectedModel} (ID: ${f.id}):`, match);
+            return match;
+          });
+          
+          if (!furniture) {
+            console.error('❌ Furniture not found:', command.target);
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          console.log('✅ Found furniture:', furniture.analysis.selectedModel, 'Scaling to:', command.value);
+          const updatedList = furnitureList.map(f =>
+            f.id === furniture.id
+              ? { ...f, placement: { ...f.placement, scale: command.value } }
+              : f
+          );
+          
+          console.log('💾 Updating furniture list');
+          handleFurnitureUpdate(updatedList);
+          console.log('✅ Scale command completed');
+          break;
+        }
+
+        case 'rotate': {
+          if (!command.target) {
+            throw new Error('No furniture specified for rotation');
+          }
+          
+          const furniture = furnitureList.find(f =>
+            f.id === command.target ||
+            f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase())
+          );
+          
+          if (!furniture) {
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          // Convert degrees to radians
+          const rotationRadians = (command.value * Math.PI) / 180;
+          const updatedList = furnitureList.map(f =>
+            f.id === furniture.id
+              ? { ...f, placement: { ...f.placement, rotationY: rotationRadians } }
+              : f
+          );
+          
+          handleFurnitureUpdate(updatedList);
+          break;
+        }
+
+        case 'move': {
+          if (!command.target) {
+            throw new Error('No furniture specified for moving');
+          }
+          
+          const furniture = furnitureList.find(f =>
+            f.id === command.target ||
+            f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase())
+          );
+          
+          if (!furniture) {
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          // command.value should be { x, z } from Gemini
+          const updatedList = furnitureList.map(f =>
+            f.id === furniture.id
+              ? {
+                  ...f,
+                  placement: {
+                    ...f.placement,
+                    x: command.value.x ?? f.placement.x,
+                    z: command.value.z ?? f.placement.z
+                  }
+                }
+              : f
+          );
+          
+          handleFurnitureUpdate(updatedList);
+          break;
+        }
+
+        case 'height': {
+          if (!command.target) {
+            throw new Error('No furniture specified for height adjustment');
+          }
+          
+          const furniture = furnitureList.find(f =>
+            f.id === command.target ||
+            f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase())
+          );
+          
+          if (!furniture) {
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          const updatedList = furnitureList.map(f =>
+            f.id === furniture.id
+              ? { ...f, placement: { ...f.placement, y: command.value } }
+              : f
+          );
+          
+          handleFurnitureUpdate(updatedList);
+          break;
+        }
+
+        case 'delete': {
+          if (!command.target) {
+            throw new Error('No furniture specified for deletion');
+          }
+          
+          const furniture = furnitureList.find(f =>
+            f.id === command.target ||
+            f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase())
+          );
+          
+          if (!furniture) {
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          const updatedList = furnitureList.filter(f => f.id !== furniture.id);
+          handleFurnitureUpdate(updatedList);
+          break;
+        }
+
+        case 'select': {
+          if (!command.target) {
+            throw new Error('No furniture specified for selection');
+          }
+          
+          const furniture = furnitureList.find(f =>
+            f.id === command.target ||
+            f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase())
+          );
+          
+          if (!furniture) {
+            throw new Error(`Could not find ${command.target}`);
+          }
+
+          setSelectedFurnitureId(furniture.id);
+          break;
+        }
+
+        default:
+          throw new Error(command.message || 'Unknown command');
+      }
+
+    } catch (error) {
+      console.error('❌ Voice command error:', error);
+      throw error; // Re-throw to show in UI
+    }
+  }, [furnitureList, handleFurnitureUpdate]);
+
   return (
     <div className="stage-container fade-in">
       <FurnitureSidebar
@@ -251,6 +434,13 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
               onFurnitureUpdate={handleFurnitureUpdate}
             />
           </div>
+        </div>
+
+        <div className="voice-command-wrapper">
+          <VoiceCommandButton
+            onCommand={handleVoiceCommand}
+            disabled={furnitureList.length === 0}
+          />
         </div>
 
         <div className="action-bar">

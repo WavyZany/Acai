@@ -337,3 +337,23 @@
 }
 
 /* Made with Bob */
+
+/* Voice Command Button Positioning */
+.voice-command-wrapper {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  z-index: 100;
+  animation: slideInFromBottom 0.5s ease-out;
+}
+
+@keyframes slideInFromBottom {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
