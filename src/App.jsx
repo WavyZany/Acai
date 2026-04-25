@@ -1,6 +1,11 @@
 import { useState } from "react"
 import { analyzeRoom, analyzeFurniture, generatePlacement } from "./hooks/useGemini"
 import { fileToBase64, createPreviewUrl, validateImageFile } from "./utils/imageUtils"
+import Header from "./components/Header"
+import StageOne from "./components/StageOne"
+import StageTwo from "./components/StageTwo"
+import StageThree from "./components/StageThree"
+import "./App.css"
 
 const initialState = {
   // UI state
@@ -120,199 +125,51 @@ export default function App() {
 
   // ── Render the correct stage ──────────────────────────────────────────────
   return (
-    <div style={{ minHeight: "100vh", background: "#0C0A08", color: "#EDE8E0" }}>
+    <div className="app">
+      <Header currentStage={state.stage} />
+      
+      <main className="main-content">
+        {state.error && (
+          <div className="error-banner">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="2"/>
+              <path d="M10 6V10M10 13V14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+            </svg>
+            {state.error}
+          </div>
+        )}
 
-      {/* Temporary stage indicator so you can see state changing */}
-      <div style={{ padding: 20, fontFamily: "monospace", color: "#C4A265" }}>
-        STAGE: {state.stage} |
-        LOADING: {state.loading ? "yes" : "no"} |
-        ROOM: {state.roomAnalysis ? "✓" : "–"} |
-        FURNITURE: {state.furnitureAnalysis ? "✓" : "–"} |
-        PLACEMENT: {state.placement ? "✓" : "–"}
-      </div>
-
-      {state.error && (
-        <div style={{ padding: "10px 20px", color: "#C47A65", fontFamily: "monospace" }}>
-          Error: {state.error}
-        </div>
-      )}
-
-      {state.loading && (
-        <div style={{ padding: "10px 20px", color: "#C4A265", fontFamily: "monospace" }}>
-          {state.loadingMessage}
-        </div>
-      )}
-
-      {/* ── Stage 1 ── */}
-      {state.stage === 1 && (
-        <div style={{ padding: 40 }}>
-          <h2 style={{ color: "#EDE8E0" }}>Stage 1 — Upload Room Photo</h2>
-
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => handleRoomFile(e.target.files[0])}
-            style={{ display: "block", marginBottom: 20, color: "#EDE8E0" }}
+        {state.stage === 1 && (
+          <StageOne
+            onFileSelect={handleRoomFile}
+            onNext={handleScanRoom}
+            hasFile={!!state.roomImageBase64}
+            loading={state.loading}
+            loadingMessage={state.loadingMessage}
           />
+        )}
 
-          {state.roomImageUrl && (
-            <img
-              src={state.roomImageUrl}
-              alt="Room preview"
-              style={{ width: 300, borderRadius: 8, marginBottom: 20, display: "block" }}
-            />
-          )}
-
-          <button
-            onClick={handleScanRoom}
-            disabled={!state.roomImageBase64 || state.loading}
-            style={{
-              padding: "12px 32px",
-              background: state.roomImageBase64 ? "#C4A265" : "#2A2722",
-              color: state.roomImageBase64 ? "#0C0A08" : "#5A5650",
-              border: "none",
-              borderRadius: 100,
-              cursor: state.roomImageBase64 ? "pointer" : "not-allowed",
-              fontWeight: 700,
-            }}
-          >
-            {state.loading ? state.loadingMessage : "Scan Room →"}
-          </button>
-        </div>
-      )}
-
-      {/* ── Stage 2 ── */}
-      {state.stage === 2 && (
-        <div style={{ padding: 40 }}>
-          <h2 style={{ color: "#EDE8E0" }}>Stage 2 — Upload Furniture Photo</h2>
-
-          {/* Room analysis summary */}
-          {state.roomAnalysis && (
-            <div style={{
-              background: "#181613",
-              borderRadius: 12,
-              padding: 20,
-              marginBottom: 24,
-              fontFamily: "monospace",
-              fontSize: 13,
-              color: "#A09888",
-            }}>
-              <div style={{ color: "#C4A265", marginBottom: 8 }}>ROOM SCANNED ✓</div>
-              <div>Style: {state.roomAnalysis.style}</div>
-              <div>Lighting: {state.roomAnalysis.lighting}</div>
-              <div>Floor: {state.roomAnalysis.floorType}</div>
-              <div>Mood: {state.roomAnalysis.mood}</div>
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                {state.roomAnalysis.palette?.map((color, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 4,
-                      background: color,
-                      border: "1px solid #2A2722"
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => handleFurnitureFile(e.target.files[0])}
-            style={{ display: "block", marginBottom: 20, color: "#EDE8E0" }}
+        {state.stage === 2 && (
+          <StageTwo
+            onFileSelect={handleFurnitureFile}
+            onNext={handlePlaceInRoom}
+            hasFile={!!state.furnitureImageBase64}
+            loading={state.loading}
+            loadingMessage={state.loadingMessage}
+            roomAnalysis={state.roomAnalysis}
           />
+        )}
 
-          {state.furnitureImageUrl && (
-            <img
-              src={state.furnitureImageUrl}
-              alt="Furniture preview"
-              style={{ width: 300, borderRadius: 8, marginBottom: 20, display: "block" }}
-            />
-          )}
-
-          <button
-            onClick={handlePlaceInRoom}
-            disabled={!state.furnitureImageBase64 || state.loading}
-            style={{
-              padding: "12px 32px",
-              background: state.furnitureImageBase64 ? "#C4A265" : "#2A2722",
-              color: state.furnitureImageBase64 ? "#0C0A08" : "#5A5650",
-              border: "none",
-              borderRadius: 100,
-              cursor: state.furnitureImageBase64 ? "pointer" : "not-allowed",
-              fontWeight: 700,
-            }}
-          >
-            {state.loading ? state.loadingMessage : "Place in Room →"}
-          </button>
-        </div>
-      )}
-
-      {/* ── Stage 3 ── */}
-      {state.stage === 3 && (
-        <div style={{ padding: 40 }}>
-          <h2 style={{ color: "#EDE8E0" }}>Stage 3 — Placement Preview</h2>
-
-          {state.furnitureAnalysis && (
-            <div style={{
-              background: "#181613",
-              borderRadius: 12,
-              padding: 20,
-              marginBottom: 24,
-              fontFamily: "monospace",
-              fontSize: 13,
-              color: "#A09888",
-            }}>
-              <div style={{ color: "#C4A265", marginBottom: 8 }}>FURNITURE ANALYZED ✓</div>
-              <div>Model: {state.furnitureAnalysis.selectedModel}</div>
-              <div>Style: {state.furnitureAnalysis.style}</div>
-              <div>Material: {state.furnitureAnalysis.material}</div>
-              <div>Dimensions: {state.furnitureAnalysis.width}m × {state.furnitureAnalysis.height}m × {state.furnitureAnalysis.depth}m</div>
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <div style={{ width: 24, height: 24, borderRadius: 4, background: state.furnitureAnalysis.primaryColor, border: "1px solid #2A2722" }} />
-                <div style={{ width: 24, height: 24, borderRadius: 4, background: state.furnitureAnalysis.secondaryColor, border: "1px solid #2A2722" }} />
-              </div>
-            </div>
-          )}
-
-          {state.placement && (
-            <div style={{
-              background: "#181613",
-              borderRadius: 12,
-              padding: 20,
-              marginBottom: 24,
-              fontFamily: "monospace",
-              fontSize: 13,
-              color: "#A09888",
-            }}>
-              <div style={{ color: "#C4A265", marginBottom: 8 }}>PLACEMENT GENERATED ✓</div>
-              <div>Position: x={state.placement.x?.toFixed(2)}, z={state.placement.z?.toFixed(2)}</div>
-              <div>Rotation: {state.placement.rotationY?.toFixed(2)} rad</div>
-              <div>Harmony: {state.placement.harmony}/100</div>
-              <div style={{ marginTop: 8 }}>{state.placement.narrative}</div>
-            </div>
-          )}
-
-          <button
-            onClick={handleReset}
-            style={{
-              padding: "12px 32px",
-              background: "transparent",
-              color: "#C4A265",
-              border: "1px solid #C4A265",
-              borderRadius: 100,
-              cursor: "pointer",
-              fontWeight: 700,
-            }}
-          >
-            ← Start Over
-          </button>
-        </div>
-      )}
+        {state.stage === 3 && (
+          <StageThree
+            furnitureAnalysis={state.furnitureAnalysis}
+            placement={state.placement}
+            onReset={handleReset}
+          />
+        )}
+      </main>
     </div>
   )
 }
+
+// Made with Bob
