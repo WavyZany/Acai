@@ -31,6 +31,7 @@ export const buildRoom = (scene, roomData = {}) => {
 const buildCustomRoom = (scene, roomData, wallMaterial, floorMaterial) => {
   const walls = roomData.walls;
   const height = roomData.dimensions?.height || 2.7;
+  const wallColor = safeColor(roomData.wallColor, "wall");
 
   // ── Build floor from wall perimeter ────────────────────────────────────────
   const floorShape = new THREE.Shape();

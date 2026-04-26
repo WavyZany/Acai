@@ -1,5 +1,6 @@
 import React from 'react';
 import './Header.css';
+import acaiLogo from '../assets/acaiLogo.png';
 
 export default function Header({ currentStage }) {
   const stages = [
@@ -12,8 +13,8 @@ export default function Header({ currentStage }) {
     <header className="header">
       <div className="header-content">
         <div className="logo">
-          <div className="logo-icon"></div>
-          <span className="logo-text">Atelier Studio</span>
+          <img src={acaiLogo} alt="Acai Logo" className="logo-image" />
+          <span className="logo-tagline">AI Design Studio</span>
         </div>
         
         <nav className="stage-nav">

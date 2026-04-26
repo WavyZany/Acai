@@ -1,28 +1,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
-  /* Color Palette - Warm & Elegant */
-  --primary: #8B4049;
-  --primary-light: #A85C66;
-  --primary-dark: #6B2F36;
-  --secondary: #E8DDD4;
-  --accent: #D4A574;
-  --accent-light: #E8C9A0;
+  /* Acai Color Palette - Deep Purple Berry Tones */
+  --primary: #5B2C6F;        /* Deep acai purple */
+  --primary-light: #7D4A8F;  /* Lighter acai purple */
+  --primary-dark: #3D1A4D;   /* Darker acai purple */
+  --secondary: #E8D5F2;      /* Soft lavender */
+  --accent: #A855F7;         /* Vibrant purple accent */
+  --accent-light: #C084FC;   /* Light purple accent */
+  --accent-berry: #8B2F8B;   /* Berry accent */
   
-  /* Neutrals */
-  --bg-primary: #FAF8F5;
+  /* Neutrals with purple undertones */
+  --bg-primary: #FAF8FC;     /* Very light purple-tinted white */
   --bg-secondary: #FFFFFF;
-  --bg-tertiary: #F5F1ED;
-  --text-primary: #2C2420;
-  --text-secondary: #6B5F58;
-  --text-muted: #9B8F88;
+  --bg-tertiary: #F3EFF7;    /* Light purple-grey */
+  --text-primary: #2D1B3D;   /* Deep purple-black */
+  --text-secondary: #5A4A6B; /* Purple-grey */
+  --text-muted: #8B7A9B;     /* Muted purple-grey */
   
-  /* Borders & Shadows */
-  --border: #E8DDD4;
-  --border-light: #F0E8E0;
-  --shadow-sm: 0 2px 8px rgba(139, 64, 73, 0.08);
-  --shadow-md: 0 4px 16px rgba(139, 64, 73, 0.12);
-  --shadow-lg: 0 8px 32px rgba(139, 64, 73, 0.16);
+  /* Borders & Shadows with purple tint */
+  --border: #E0D5E8;
+  --border-light: #EDE5F2;
+  --shadow-sm: 0 2px 8px rgba(91, 44, 111, 0.08);
+  --shadow-md: 0 4px 16px rgba(91, 44, 111, 0.12);
+  --shadow-lg: 0 8px 32px rgba(91, 44, 111, 0.16);
   
   /* Typography */
   --font-heading: 'Playfair Display', serif;
@@ -176,12 +177,12 @@ button:disabled {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--primary) 100%);
   border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
 }
 
 /* Made with Bob */
