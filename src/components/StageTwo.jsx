@@ -2,7 +2,7 @@ import React from 'react';
 import DropZone from './DropZone';
 import './StageTwo.css';
 
-export default function StageTwo({ onFileSelect, onNext, hasFile, loading, loadingMessage, roomAnalysis }) {
+export default function StageTwo({ onFileSelect, onNext, hasFile, loading, loadingMessage, roomAnalysis, visionDetection }) {
   return (
     <div className="stage-container fade-in">
       <div className="stage-content">
@@ -12,6 +12,33 @@ export default function StageTwo({ onFileSelect, onNext, hasFile, loading, loadi
             Show us the piece you'd like to place in your room.
           </p>
         </div>
+
+        {visionDetection && visionDetection.detected && (
+          <div className="vision-detection-card slide-in">
+            <div className="card-header">
+              <div className="vision-badge">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 3C5 3 1.73 7.11 1 10c.73 2.89 4 7 9 7s8.27-4.11 9-7c-.73-2.89-4-7-9-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <circle cx="10" cy="10" r="3" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+                Cloud Vision Detected
+              </div>
+            </div>
+            <div className="vision-content">
+              <div className="vision-main">
+                <span className="vision-type">{visionDetection.furnitureType}</span>
+                <span className="vision-confidence">{(visionDetection.confidence * 100).toFixed(0)}% confident</span>
+              </div>
+              {visionDetection.labels && visionDetection.labels.length > 0 && (
+                <div className="vision-labels">
+                  {visionDetection.labels.slice(0, 3).map((label, i) => (
+                    <span key={i} className="vision-label">{label}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {roomAnalysis && (
           <div className="analysis-card slide-in">

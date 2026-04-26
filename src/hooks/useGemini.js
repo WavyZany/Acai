@@ -12,6 +12,7 @@ import {
 import { clampFurnitureDimensions, clampPlacementCoordinates, clampHarmonyScore } from "../utils/dimensionUtils";
 import { safeColor } from "../utils/colorUtils";
 import { MODEL_NAMES } from "../constants/modelRegistry";
+import { detectFurniture, mapFurnitureToModel } from "../utils/cloudVisionUtils";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
@@ -101,9 +102,14 @@ export const analyzeFurniture = async (base64) => {
   console.log("Gemini: analyzing furniture...");
 
   try {
+    // Step 1: Use Cloud Vision API to detect furniture type first
+    const visionDetection = await detectFurniture(base64);
+    console.log("Cloud Vision detection result:", visionDetection);
+
+    // Step 2: Pass Vision detection to Gemini for enhanced analysis
     const rawText = await callGemini([
       imagePart(base64),
-      textPart(getFurniturePrompt()),
+      textPart(getFurniturePrompt(visionDetection)),
     ]);
 
     console.log("Gemini raw furniture response:", rawText);
@@ -112,13 +118,24 @@ export const analyzeFurniture = async (base64) => {
     const merged = mergeWithFallback(parsed, FURNITURE_FALLBACK);
 
     // Ensure selectedModel is one we actually have
-    // If Gemini hallucinates a model name, fall back to the first available model
+    // If Gemini hallucinates a model name, use Cloud Vision detection as fallback
     if (!MODEL_NAMES.includes(merged.selectedModel)) {
       console.warn(
-        `Gemini returned unknown model "${merged.selectedModel}", using fallback`
+        `Gemini returned unknown model "${merged.selectedModel}", using Cloud Vision fallback`
       );
-      merged.selectedModel = MODEL_NAMES[0];
+      
+      // Use Cloud Vision detection to suggest the right model
+      if (visionDetection.detected) {
+        const suggestedModel = mapFurnitureToModel(visionDetection.furnitureType);
+        merged.selectedModel = suggestedModel;
+        console.log(`Cloud Vision suggests: ${suggestedModel}`);
+      } else {
+        merged.selectedModel = MODEL_NAMES[0];
+      }
     }
+
+    // Add Cloud Vision metadata to the result
+    merged.visionDetection = visionDetection;
 
     // Sanitize colors
     merged.primaryColor = safeColor(merged.primaryColor, "primary");
