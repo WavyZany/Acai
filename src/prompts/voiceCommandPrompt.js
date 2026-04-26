@@ -49,4 +49,3 @@ RULES:
 Parse the command now:`;
 };
 
-// Made with Bob

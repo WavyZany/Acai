@@ -156,4 +156,3 @@ export default function FurnitureSidebar({ onAddFurniture, onUndo, onRedo, canUn
   );
 }
 
-// Made with Bob

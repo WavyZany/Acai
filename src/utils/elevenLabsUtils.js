@@ -15,7 +15,7 @@ export const speakText = async (text) => {
   }
 
   try {
-    console.log('🔊 ElevenLabs speaking:', text);
+    console.log('ElevenLabs TTS: Converting text to speech:', text);
     
     const response = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`,
@@ -68,7 +68,7 @@ export const speakText = async (text) => {
  */
 const fallbackSpeak = (text) => {
   if ('speechSynthesis' in window) {
-    console.log('🔊 Browser TTS speaking:', text);
+    console.log('Browser TTS: Using fallback speech synthesis:', text);
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
@@ -142,4 +142,3 @@ export const generateConfirmationMessage = (command, furnitureName) => {
   }
 };
 
-// Made with Bob

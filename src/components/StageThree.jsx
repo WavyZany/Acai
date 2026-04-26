@@ -24,7 +24,7 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
   const [isAddingFurniture, setIsAddingFurniture] = useState(false);
   const [selectedFurnitureId, setSelectedFurnitureId] = useState(null);
 
-  console.log('🏠 StageThree render - furniture count:', furnitureList.length);
+  console.log('StageThree: Rendering with furniture count:', furnitureList.length);
 
   // Initialize undo/redo with current furniture list
   const {
@@ -146,58 +146,58 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
 
   // Voice command handler
   const handleVoiceCommand = useCallback(async (transcript) => {
-    console.log('🎤 Voice command received:', transcript);
-    console.log('📋 Current furniture list:', furnitureList);
+    console.log('Voice Command: Received transcript:', transcript);
+    console.log('Voice Command: Current furniture list:', furnitureList);
     
     try {
       // Parse the command with Gemini
       const command = await parseVoiceCommand(transcript, furnitureList);
-      console.log('🤖 Parsed command:', command);
+      console.log('Voice Command: Parsed command:', command);
 
       // Check confidence threshold
       if (command.confidence < 0.5) {
-        console.warn('⚠️ Low confidence:', command.confidence);
+        console.warn('Voice Command: Low confidence:', command.confidence);
         throw new Error(command.message || 'Command not understood clearly');
       }
 
-      console.log('✅ Executing action:', command.action, 'on target:', command.target, 'with value:', command.value);
+      console.log('Voice Command: Executing action:', command.action, 'on target:', command.target, 'with value:', command.value);
 
       // Execute the command
       switch (command.action) {
         case 'scale': {
-          console.log('📏 Scale command');
+          console.log('Voice Command: Processing scale command');
           if (!command.target) {
             throw new Error('No furniture specified for scaling');
           }
           
-          console.log('🔍 Looking for furniture:', command.target);
+          console.log('Voice Command: Looking for furniture:', command.target);
           const furniture = furnitureList.find(f => {
             const match = f.id === command.target ||
                          f.analysis.selectedModel.toLowerCase().includes(command.target.toLowerCase());
-            console.log(`  Checking ${f.analysis.selectedModel} (ID: ${f.id}):`, match);
+            console.log(`Voice Command: Checking ${f.analysis.selectedModel} (ID: ${f.id}):`, match);
             return match;
           });
           
           if (!furniture) {
-            console.error('❌ Furniture not found:', command.target);
+            console.error('Voice Command: Furniture not found:', command.target);
             throw new Error(`Could not find ${command.target}`);
           }
 
-          console.log('✅ Found furniture:', furniture.analysis.selectedModel, 'Scaling to:', command.value);
+          console.log('Voice Command: Found furniture:', furniture.analysis.selectedModel, 'Scaling to:', command.value);
           const updatedList = furnitureList.map(f =>
             f.id === furniture.id
               ? { ...f, placement: { ...f.placement, scale: command.value } }
               : f
           );
           
-          console.log('💾 Updating furniture list');
+          console.log('Voice Command: Updating furniture list');
           handleFurnitureUpdate(updatedList);
           
           // Speak confirmation
           const confirmationMsg = generateConfirmationMessage(command, furniture.analysis.selectedModel);
           await speakText(confirmationMsg);
           
-          console.log('✅ Scale command completed');
+          console.log('Voice Command: Scale command completed');
           break;
         }
 
@@ -495,4 +495,3 @@ export default function StageThree({ roomAnalysis, furnitureAnalysis, placement,
   );
 }
 
-// Made with Bob

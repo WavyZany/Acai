@@ -34,4 +34,3 @@ export default function Header({ currentStage }) {
   );
 }
 
-// Made with Bob

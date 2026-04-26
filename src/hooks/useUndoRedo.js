@@ -54,4 +54,3 @@ export function useUndoRedo(initialState) {
   };
 }
 
-// Made with Bob

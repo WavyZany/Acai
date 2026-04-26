@@ -43,4 +43,3 @@ export default function StageOne({ onFileSelect, onNext, hasFile, loading, loadi
   );
 }
 
-// Made with Bob

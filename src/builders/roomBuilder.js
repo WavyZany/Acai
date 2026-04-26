@@ -209,4 +209,3 @@ const addDoor = (scene, wall, position, angle, wallHeight) => {
   scene.add(doorMesh);
 };
 
-// Made with Bob

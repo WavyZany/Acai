@@ -116,4 +116,3 @@ export default function StageTwo({ onFileSelect, onNext, hasFile, loading, loadi
   );
 }
 
-// Made with Bob

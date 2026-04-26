@@ -13,7 +13,7 @@ export default function VoiceCommandButton({ onCommand, disabled }) {
   useEffect(() => {
     const processCommand = async () => {
       if (!isListening && isWaitingForCommand && transcript.trim()) {
-        console.log('🎯 Auto-processing command:', transcript);
+        console.log('Voice Command Button: Auto-processing command:', transcript);
         setIsWaitingForCommand(false);
         setStatus('processing');
         setMessage('Processing...');
@@ -51,14 +51,14 @@ export default function VoiceCommandButton({ onCommand, disabled }) {
 
     if (status === 'listening' || isListening) {
       // Stop listening manually
-      console.log('🛑 Manually stopping listening');
+      console.log('Voice Command Button: Manually stopping listening');
       stopListening();
       setIsWaitingForCommand(false);
       setStatus('idle');
       setMessage('');
     } else if (status === 'idle') {
       // Start listening
-      console.log('🎤 Starting to listen');
+      console.log('Voice Command Button: Starting to listen');
       setStatus('listening');
       setMessage('Listening...');
       setIsWaitingForCommand(true);
@@ -121,4 +121,3 @@ export default function VoiceCommandButton({ onCommand, disabled }) {
   );
 }
 
-// Made with Bob
