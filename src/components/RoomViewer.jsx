@@ -29,7 +29,7 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
     furnitureListRef.current = furnitureList;
   }, [furnitureList]);
 
-  console.log('🎨 RoomViewer render - furniture count:', furnitureList.length);
+  console.log('RoomViewer: Rendering with furniture count:', furnitureList.length);
 
   const updateFurnitureState = useCallback((furniture) => {
     if (!furniture) {
@@ -65,7 +65,7 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
 
   // Initialize scene once
   useEffect(() => {
-    console.log('🎬 Initializing 3D scene');
+    console.log('RoomViewer: Initializing 3D scene');
     const el = mountRef.current;
     if (!el) return;
 
@@ -536,4 +536,3 @@ export default function RoomViewer({ roomData, furnitureList = [], onFurnitureUp
   );
 }
 
-// Made with Bob

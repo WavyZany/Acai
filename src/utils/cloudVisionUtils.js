@@ -20,7 +20,7 @@ export const detectFurniture = async (base64Image) => {
   }
 
   try {
-    console.log('🔍 Cloud Vision: Detecting furniture type...');
+    console.log('Cloud Vision API: Initiating furniture detection...');
 
     const response = await fetch(VISION_API_URL, {
       method: 'POST',
@@ -54,7 +54,7 @@ export const detectFurniture = async (base64Image) => {
     }
 
     const data = await response.json();
-    console.log('🔍 Cloud Vision raw response:', data);
+    console.log('Cloud Vision API: Raw response received:', data);
 
     // Extract labels and objects
     const labels = data.responses?.[0]?.labelAnnotations || [];
@@ -66,7 +66,7 @@ export const detectFurniture = async (base64Image) => {
       ...objects.map(o => ({ name: o.name.toLowerCase(), score: o.score }))
     ];
 
-    console.log('🔍 All detections:', allDetections);
+    console.log('Cloud Vision API: All detections:', allDetections);
 
     // Furniture type mapping - matches MODEL_REGISTRY keys
     const furnitureTypes = {
@@ -96,7 +96,7 @@ export const detectFurniture = async (base64Image) => {
     }
 
     if (bestMatch && highestScore > 0.5) {
-      console.log(`✅ Cloud Vision detected: ${bestMatch} (confidence: ${(highestScore * 100).toFixed(1)}%)`);
+      console.log(`Cloud Vision API: Detected ${bestMatch} with ${(highestScore * 100).toFixed(1)}% confidence`);
       return {
         detected: true,
         furnitureType: bestMatch,
@@ -105,7 +105,7 @@ export const detectFurniture = async (base64Image) => {
         message: `Detected ${bestMatch} with ${(highestScore * 100).toFixed(1)}% confidence`
       };
     } else {
-      console.log('⚠️ Cloud Vision: No furniture detected with high confidence');
+      console.log('Cloud Vision API: No furniture detected with sufficient confidence');
       return {
         detected: false,
         furnitureType: null,
@@ -116,7 +116,7 @@ export const detectFurniture = async (base64Image) => {
     }
 
   } catch (error) {
-    console.error('❌ Cloud Vision API error:', error);
+    console.error('Cloud Vision API: Error during detection:', error);
     return {
       detected: false,
       furnitureType: null,
@@ -147,5 +147,3 @@ export const mapFurnitureToModel = (furnitureType) => {
 
   return modelMapping[furnitureType] || 'Chair'; // Default to Chair
 };
-
-// Made with Bob

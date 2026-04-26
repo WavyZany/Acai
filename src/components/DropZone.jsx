@@ -98,4 +98,3 @@ export default function DropZone({ onFileSelect, accept = "image/*", label = "Dr
   );
 }
 
-// Made with Bob

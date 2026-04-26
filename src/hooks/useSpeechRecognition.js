@@ -26,18 +26,18 @@ export function useSpeechRecognition() {
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
-      console.log('🎤 Voice recognition started');
+      console.log('Speech Recognition: Voice input started');
       setIsListening(true);
     };
 
     recognition.onresult = (event) => {
       const speechResult = event.results[0][0].transcript;
-      console.log('🗣️ Heard:', speechResult);
+      console.log('Speech Recognition: Transcript received:', speechResult);
       setTranscript(speechResult);
     };
 
     recognition.onerror = (event) => {
-      console.error('❌ Speech recognition error:', event.error);
+      console.error('Speech Recognition: Error occurred:', event.error);
       setIsListening(false);
       
       if (event.error === 'no-speech') {
@@ -48,7 +48,7 @@ export function useSpeechRecognition() {
     };
 
     recognition.onend = () => {
-      console.log('🎤 Voice recognition ended');
+      console.log('Speech Recognition: Voice input ended');
       setIsListening(false);
     };
 
@@ -86,5 +86,3 @@ export function useSpeechRecognition() {
     stopListening
   };
 }
-
-// Made with Bob
