@@ -75,8 +75,23 @@ const applyMaterialOverrides = (group, furnitureData) => {
     // Clone the material so we don't modify the cached original
     node.material = node.material.clone();
 
+    // Check if the model already has embedded colors/textures
+    const hasEmbeddedTexture = node.material.map !== null;
+    const hasEmbeddedColor = node.material.color &&
+                             !node.material.color.equals(new THREE.Color(0xffffff));
+
+    // If model has its own colors/textures, preserve them
+    if (hasEmbeddedTexture || hasEmbeddedColor) {
+      console.log(`Preserving embedded materials for: ${node.name || 'mesh'}`);
+      // Only update material properties, not colors
+      node.material.roughness = roughness;
+      node.material.metalness = metalness;
+      node.material.needsUpdate = true;
+      return;
+    }
+
+    // Otherwise, apply Gemini's color analysis
     // Determine if this mesh is a secondary element (legs, frame)
-    // by checking its name — most 3D models name leg meshes with "leg" or "frame"
     const name = (node.name || "").toLowerCase();
     const isSecondary =
       name.includes("leg") ||
@@ -88,13 +103,6 @@ const applyMaterialOverrides = (group, furnitureData) => {
     node.material.color = isSecondary ? secondaryColor : primaryColor;
     node.material.roughness = roughness;
     node.material.metalness = metalness;
-
-    // Remove any existing texture maps so our color shows cleanly
-    // Comment these lines out if you want to keep original textures
-    node.material.map = null;
-    node.material.normalMap = null;
-    node.material.roughnessMap = null;
-    node.material.metalnessMap = null;
     node.material.needsUpdate = true;
   });
 };

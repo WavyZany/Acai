@@ -68,15 +68,16 @@ export const detectFurniture = async (base64Image) => {
 
     console.log('🔍 All detections:', allDetections);
 
-    // Furniture type mapping
+    // Furniture type mapping - matches MODEL_REGISTRY keys
     const furnitureTypes = {
       chair: ['chair', 'seat', 'armchair', 'office chair', 'dining chair', 'stool', 'bench'],
       table: ['table', 'desk', 'coffee table', 'dining table', 'side table', 'end table'],
-      sofa: ['sofa', 'couch', 'loveseat', 'sectional'],
-      bed: ['bed', 'mattress', 'bedframe'],
-      shelf: ['shelf', 'bookshelf', 'shelving', 'bookcase'],
-      cabinet: ['cabinet', 'cupboard', 'wardrobe', 'dresser'],
-      lamp: ['lamp', 'light fixture', 'lighting']
+      bed: ['bed', 'mattress', 'bedframe', 'bunk bed'],
+      couch: ['sofa', 'couch', 'loveseat', 'sectional', 'settee'],
+      mirror: ['mirror', 'looking glass', 'wall mirror', 'floor mirror'],
+      picture: ['picture', 'painting', 'artwork', 'frame', 'wall art', 'canvas', 'poster'],
+      plant: ['plant', 'potted plant', 'houseplant', 'planter', 'flower pot', 'vase'],
+      shelf: ['shelf', 'bookshelf', 'shelving', 'bookcase', 'shelving unit']
     };
 
     // Find the best matching furniture type
@@ -132,14 +133,16 @@ export const detectFurniture = async (base64Image) => {
  * @returns {string} Model name from MODEL_NAMES
  */
 export const mapFurnitureToModel = (furnitureType) => {
+  // Direct mapping to MODEL_REGISTRY keys
   const modelMapping = {
     chair: 'Chair',
     table: 'Table',
-    sofa: 'Chair', // Fallback to chair if sofa model not available
-    bed: 'Table',  // Fallback to table for large furniture
-    shelf: 'Table',
-    cabinet: 'Table',
-    lamp: 'Chair'  // Fallback to chair for small items
+    bed: 'Bed',
+    couch: 'Couch',
+    mirror: 'Mirror',
+    picture: 'Picture',
+    plant: 'Plant',
+    shelf: 'Shelf'
   };
 
   return modelMapping[furnitureType] || 'Chair'; // Default to Chair
