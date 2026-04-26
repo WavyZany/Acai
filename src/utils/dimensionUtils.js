@@ -10,13 +10,14 @@ const ROOM = {
 // Safe ranges for furniture dimensions in meters
 // Used to clamp Gemini's estimates to realistic values
 const DIMENSION_LIMITS = {
-  chair: { width: [0.4, 0.8], height: [0.7, 1.2], depth: [0.4, 0.8] },
-  table: { width: [0.6, 3.0], height: [0.6, 0.9], depth: [0.5, 1.5] },
-  sofa: { width: [1.5, 3.5], height: [0.7, 1.1], depth: [0.7, 1.2] },
-  armchair: { width: [0.7, 1.2], height: [0.7, 1.2], depth: [0.7, 1.1] },
-  bed: { width: [0.9, 2.2], height: [0.5, 1.0], depth: [1.9, 2.3] },
-  wardrobe: { width: [0.9, 2.5], height: [1.8, 2.4], depth: [0.5, 0.7] },
-  lamp: { width: [0.2, 0.6], height: [1.4, 2.0], depth: [0.2, 0.6] },
+  Chair: { width: [0.4, 0.8], height: [0.7, 1.2], depth: [0.4, 0.8] },
+  Table: { width: [0.6, 3.0], height: [0.6, 0.9], depth: [0.5, 1.5] },
+  Bed: { width: [0.9, 2.2], height: [0.5, 1.0], depth: [1.9, 2.3] },
+  Couch: { width: [1.5, 3.5], height: [0.7, 1.1], depth: [0.7, 1.2] },
+  Mirror: { width: [0.4, 1.2], height: [0.8, 2.0], depth: [0.02, 0.1] },
+  Picture: { width: [0.3, 1.5], height: [0.3, 1.5], depth: [0.02, 0.1] },
+  Plant: { width: [0.2, 0.6], height: [0.3, 2.0], depth: [0.2, 0.6] },
+  Shelf: { width: [0.6, 2.5], height: [1.0, 2.4], depth: [0.25, 0.5] },
   default: { width: [0.3, 3.5], height: [0.3, 2.5], depth: [0.3, 2.5] },
 };
 
