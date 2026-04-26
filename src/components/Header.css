@@ -1,12 +1,12 @@
 .header {
-  background: var(--bg-secondary);
+  background: linear-gradient(135deg, rgba(250, 248, 252, 0.98) 0%, rgba(255, 255, 255, 0.95) 100%);
   border-bottom: 1px solid var(--border);
-  padding: 1.5rem 3rem;
+  padding: 1rem 3rem;
   position: sticky;
   top: 0;
   z-index: 100;
   backdrop-filter: blur(10px);
-  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 12px rgba(91, 44, 111, 0.05);
 }
 
 .header-content {
@@ -23,38 +23,26 @@
   gap: 0.75rem;
 }
 
-.logo-icon {
-  width: 40px;
-  height: 40px;
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-  border-radius: 50%;
-  position: relative;
-  box-shadow: var(--shadow-sm);
+.logo-image {
+  height: 60px;
+  width: auto;
   transition: transform var(--transition-base);
+  filter: drop-shadow(0 2px 4px rgba(91, 44, 111, 0.1));
 }
 
-.logo-icon:hover {
-  transform: rotate(180deg);
+.logo-image:hover {
+  transform: scale(1.05);
 }
 
-.logo-icon::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 20px;
-  height: 20px;
-  background: var(--bg-secondary);
-  border-radius: 50%;
-}
-
-.logo-text {
-  font-family: var(--font-heading);
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+.logo-tagline {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding-left: 1rem;
+  border-left: 2px solid var(--border);
+  margin-left: 0.5rem;
 }
 
 .stage-nav {
@@ -83,9 +71,9 @@
 }
 
 .stage-item.current {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--primary) 100%);
   color: var(--bg-secondary);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3);
   transform: scale(1.05);
 }
 
@@ -109,8 +97,12 @@
     padding: 1rem 1.5rem;
   }
   
-  .logo-text {
-    font-size: 1.25rem;
+  .logo-image {
+    height: 50px;
+  }
+  
+  .logo-tagline {
+    display: none;
   }
   
   .stage-nav {
