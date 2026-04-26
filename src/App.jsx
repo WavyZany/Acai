@@ -23,6 +23,7 @@ const initialState = {
   furnitureImageUrl: null,
   furnitureImageBase64: null,
   furnitureAnalysis: null,
+  visionDetection: null,
 
   // Placement
   placement: null,
@@ -96,16 +97,19 @@ export default function App() {
   const handlePlaceInRoom = async () => {
     if (!state.furnitureImageBase64) return
 
-    // Step 1: Analyze the furniture photo
+    // Step 1: Detect furniture type with Cloud Vision API
     update({
       loading: true,
-      loadingMessage: "Extracting furniture details...",
+      loadingMessage: "Detecting furniture type with Cloud Vision...",
       error: null,
     })
 
+    // Step 2: Analyze the furniture photo with Gemini (includes Vision detection)
+    update({ loadingMessage: "Extracting furniture details with Gemini..." })
+
     const furnitureAnalysis = await analyzeFurniture(state.furnitureImageBase64)
 
-    // Step 2: Generate placement using both analyses
+    // Step 3: Generate placement using both analyses
     update({ loadingMessage: "Computing optimal placement..." })
 
     const placement = await generatePlacement(state.roomAnalysis, furnitureAnalysis)
@@ -113,6 +117,7 @@ export default function App() {
     update({
       loading: false,
       furnitureAnalysis,
+      visionDetection: furnitureAnalysis.visionDetection,
       placement,
       stage: 3,
     })
@@ -157,6 +162,7 @@ export default function App() {
             loading={state.loading}
             loadingMessage={state.loadingMessage}
             roomAnalysis={state.roomAnalysis}
+            visionDetection={state.visionDetection}
           />
         )}
 

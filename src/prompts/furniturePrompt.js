@@ -8,14 +8,26 @@ const buildModelList = () => {
     .join("\n");
 };
 
-export const getFurniturePrompt = () => {
+export const getFurniturePrompt = (visionDetection = null) => {
   const modelList = buildModelList();
+
+  // Add Cloud Vision context if available
+  let visionContext = '';
+  if (visionDetection && visionDetection.detected) {
+    visionContext = `\n\nIMPORTANT: Google Cloud Vision API has pre-analyzed this image and detected:
+- Furniture Type: ${visionDetection.furnitureType}
+- Confidence: ${(visionDetection.confidence * 100).toFixed(1)}%
+- Detected Labels: ${visionDetection.labels.join(', ')}
+
+Use this information to guide your model selection. The Cloud Vision detection is highly reliable.`;
+  }
 
   return `You are an interior design AI helping match a furniture photo to a 3D model library.
 Analyze the furniture photo carefully and return ONLY a valid JSON object.
 Do not include any text before or after the JSON.
 Do not use markdown code fences.
 Do not include comments inside the JSON.
+${visionContext}
 
 You have access to these furniture models:
 ${modelList}
